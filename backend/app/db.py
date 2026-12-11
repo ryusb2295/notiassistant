@@ -104,8 +104,16 @@ CREATE TABLE IF NOT EXISTS alerts (
     body TEXT NOT NULL,
     read INTEGER NOT NULL DEFAULT 0,
     deleted INTEGER NOT NULL DEFAULT 0,
+    pushed INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE (user_id, key)
+);
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+    endpoint TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 """
 
@@ -137,8 +145,10 @@ def _migrate(conn: sqlite3.Connection) -> None:
     for column in ("username", "password_hash", "consented_at", "avatar_type"):
         if column not in columns:
             conn.execute(f"ALTER TABLE users ADD COLUMN {column} TEXT")
-    if "deleted" not in {row["name"] for row in conn.execute("PRAGMA table_info(alerts)")}:
-        conn.execute("ALTER TABLE alerts ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0")
+    alert_columns = {row["name"] for row in conn.execute("PRAGMA table_info(alerts)")}
+    for column in ("deleted", "pushed"):
+        if column not in alert_columns:
+            conn.execute(f"ALTER TABLE alerts ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_username ON users(username)")
     for old, new in RENAMED_DEPARTMENTS.items():
         conn.execute("UPDATE users SET department = ? WHERE department = ?", (new, old))

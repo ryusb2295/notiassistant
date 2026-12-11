@@ -28,6 +28,9 @@ LLM_PROVIDER = os.getenv("LLM_PROVIDER", "")  # openai, claude, rules. 비우면
 CLAUDE_MODEL = os.getenv("CLAUDE_MODEL", "claude-opus-5-5")
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 CRAWL_INTERVAL_MIN = int(os.getenv("CRAWL_INTERVAL_MIN", "0"))
+PUSH_INTERVAL_MIN = int(os.getenv("PUSH_INTERVAL_MIN", "10"))  # 0이면 휴대폰 알림을 보내지 않는다
+VAPID_KEY_PATH = Path(os.getenv("VAPID_KEY_PATH", BACKEND_DIR / "data" / "vapid_private.pem"))
+VAPID_SUBJECT = os.getenv("VAPID_SUBJECT", "mailto:admin@example.com")  # 푸시 서비스가 문제 있을 때 연락할 주소
 CRAWL_USER_AGENT = os.getenv(
     "CRAWL_USER_AGENT", "GongjiBiseo/0.1 (YU SW hackathon team 7 prototype)"
 )

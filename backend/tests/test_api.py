@@ -561,3 +561,36 @@ def test_search_includes_expired_notices(client):
     cards = [*found["urgent"], *found["mine"]]
     assert [c["title"] for c in cards] == ["지난 해커톤"] and cards[0]["d_day"] < 0
     assert found["urgent"] == []
+
+
+def test_push_subscription_sends_only_new_alerts(client, monkeypatch, tmp_path):
+    from datetime import datetime
+
+    from app import push
+
+    monkeypatch.setattr(config, "VAPID_KEY_PATH", tmp_path / "vapid.pem")
+    push.vapid.cache_clear()
+    sent = []
+    monkeypatch.setattr(push, "webpush", lambda info, data, **_: sent.append((info["endpoint"], data)))
+
+    uid = make_user(client)
+    seed(client.conn, "1", "정보통신공학전공 공지", departments=["정보통신공학전공"])
+    assert len(client.get("/api/push/key").json()["key"]) > 80
+    sub = {"endpoint": "https://push.example/abc", "keys": {"p256dh": "k", "auth": "a"}}
+    assert client.put(f"/api/users/{uid}/push", json=sub).status_code == 204
+
+    # 켜기 전부터 피드에 있던 공지는 보내지 않는다.
+    main.send_pushes(client.conn, datetime(2026, 11, 1, 9))
+    assert sent == []
+
+    notice = seed(client.conn, "2", "새 공지", departments=["정보통신공학전공"], deadline="2026-11-02")
+    main.send_pushes(client.conn, datetime(2026, 11, 1, 7))
+    assert sent == []  # 아침 8시 전에는 미룬다
+    main.send_pushes(client.conn, datetime(2026, 11, 1, 9))
+    assert len(sent) == 1 and f"/notice/{notice}" in sent[0][1]
+    main.send_pushes(client.conn, datetime(2026, 11, 1, 10))
+    assert len(sent) == 1  # 같은 알림은 한 번만
+
+    assert TestClient(main.app).put(f"/api/users/{uid}/push", json=sub).status_code == 401
+    assert client.post(f"/api/users/{uid}/push/delete", json={"endpoint": sub["endpoint"]}).status_code == 204
+    assert push.subscribed_users(client.conn) == []

@@ -80,6 +80,8 @@ export const api = {
   signup: (body) => enter('/auth/signup', body),
   login: (body) => enter('/auth/login', body),
   logout: async () => {
+    // 같은 휴대폰으로 다른 사람이 로그인해도 내 알림이 가지 않게 끈다.
+    if (!MOCK) await import('./push').then((m) => m.disablePush()).catch(() => {})
     if (!MOCK) await request('/auth/logout', { method: 'POST' })
     userId = null
   },
@@ -117,6 +119,9 @@ export const api = {
   alerts: () => request(user('/alerts')),
   readAlerts: (ids) => request(user('/alerts/read'), { method: 'POST', body: JSON.stringify({ ids: ids ?? null }) }),
   deleteAlerts: (ids) => request(user('/alerts/delete'), { method: 'POST', body: JSON.stringify({ ids }) }),
+  pushKey: () => request('/push/key'),
+  pushSubscribe: (subscription) => request(user('/push'), { method: 'PUT', body: JSON.stringify(subscription) }),
+  pushUnsubscribe: (endpoint) => request(user('/push/delete'), { method: 'POST', body: JSON.stringify({ endpoint }) }),
   icsUrl: () => (MOCK ? '#' : `/api${user('/calendar.ics')}`),
   application: (id) => request(user(`/notices/${id}/application`)),
   saveApplication: (id, body) => request(user(`/notices/${id}/application`), { method: 'PUT', body: JSON.stringify(body) }),

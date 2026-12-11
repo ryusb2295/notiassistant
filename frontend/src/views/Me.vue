@@ -1,7 +1,8 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { api } from '../api'
+import { api, MOCK } from '../api'
+import { currentSubscription, disablePush, enablePush, pushSupported } from '../push'
 import Avatar from '../components/Avatar.vue'
 import Icon from '../components/Icon.vue'
 
@@ -11,6 +12,9 @@ const router = useRouter()
 const user = ref(null)
 const meta = ref(null)
 const summary = ref(null)
+const pushOn = ref(false)
+const pushBusy = ref(false)
+const pushMessage = ref('')
 
 const roleLabel = computed(() => ROLES[user.value?.role])
 const college = computed(() => meta.value?.departments.find((d) => d.name === user.value?.department)?.college)
@@ -22,7 +26,23 @@ const stats = computed(() => [
 
 onMounted(async () => {
   ;[user.value, meta.value, summary.value] = await Promise.all([api.me(), api.meta(), api.summary()])
+  pushOn.value = Boolean(await currentSubscription().catch(() => null))
 })
+
+async function togglePush() {
+  pushBusy.value = true
+  pushMessage.value = ''
+  try {
+    if (pushOn.value) await disablePush()
+    else await enablePush()
+    pushOn.value = !pushOn.value
+    pushMessage.value = pushOn.value ? '새 공지와 마감 전날·당일에 휴대폰으로 알려드릴게요' : ''
+  } catch (failure) {
+    pushMessage.value = failure.message
+  } finally {
+    pushBusy.value = false
+  }
+}
 
 async function logout() {
   await api.logout()
@@ -70,6 +90,13 @@ async function logout() {
 
     <nav class="menu" aria-label="설정">
       <span class="menu-title">설정</span>
+      <button v-if="pushSupported" class="menu-row" role="switch" :aria-checked="pushOn" :disabled="pushBusy" @click="togglePush">
+        <Icon name="bell" /><span>휴대폰 알림</span><span class="switch" aria-hidden="true"></span>
+      </button>
+      <div v-else-if="!MOCK" class="menu-row menu-note">
+        <Icon name="bell" /><span>휴대폰 알림<small>홈 화면에 추가한 앱에서 켤 수 있어요</small></span>
+      </div>
+      <p v-if="pushMessage" class="menu-hint small" role="status">{{ pushMessage }}</p>
       <RouterLink to="/me/account" class="menu-row"><Icon name="lock" /><span>계정 관리</span><Icon name="next" :size="16" /></RouterLink>
       <RouterLink to="/privacy" class="menu-row"><Icon name="info" /><span>개인정보 처리 안내</span><Icon name="next" :size="16" /></RouterLink>
       <button class="menu-row" @click="logout"><Icon name="logout" /><span>로그아웃</span></button>

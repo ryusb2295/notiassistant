@@ -7,7 +7,7 @@ import logging
 import re
 import sqlite3
 from contextlib import asynccontextmanager
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal, Optional
 from urllib.parse import quote
@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import admin, analyzer, applications, assistant, auth, config, crawler, db, parsers, pipeline, schedule
+from . import admin, analyzer, applications, assistant, auth, config, crawler, db, parsers, pipeline, push, schedule
 from .files import attachment_bytes, get_fetcher
 from .auth import ProfileIn
 from .db import get_conn
@@ -33,6 +33,7 @@ PUBLIC_FILES = {
     "icon-192.png": "image/png",
     "icon-512.png": "image/png",
     "apple-touch-icon.png": "image/png",
+    "sw.js": "text/javascript",
 }
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
@@ -58,12 +59,34 @@ async def _crawl_loop() -> None:
             conn.close()
 
 
+def send_pushes(conn: sqlite3.Connection, now: datetime) -> None:
+    """알림함은 앱을 열 때 채워지므로, 휴대폰 알림을 켠 사람 것은 여기서 미리 만들어 보낸다."""
+    for user_id in push.subscribed_users(conn):
+        schedule.generate_deadline_alerts(conn, user_id, now.date())
+        schedule.generate_notice_alerts(conn, user_id, build_feed(conn, load_user(conn, user_id), now.date()))
+        push.send_pending(conn, user_id, now)
+
+
+async def _push_loop() -> None:
+    while True:
+        await asyncio.sleep(config.PUSH_INTERVAL_MIN * 60)
+        conn = db.connect()
+        try:
+            await asyncio.to_thread(send_pushes, conn, datetime.now())
+        except Exception:
+            log.exception("푸시 발송 실패")
+        finally:
+            conn.close()
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-    task = asyncio.create_task(_crawl_loop()) if config.CRAWL_INTERVAL_MIN > 0 else None
+    tasks = [asyncio.create_task(_crawl_loop())] if config.CRAWL_INTERVAL_MIN > 0 else []
+    if config.PUSH_INTERVAL_MIN > 0:
+        tasks.append(asyncio.create_task(_push_loop()))
     yield
-    if task:
+    for task in tasks:
         task.cancel()
 
 
@@ -78,6 +101,20 @@ def today() -> date:
 
 class AlertIds(BaseModel):
     ids: Optional[list[int]] = None
+
+
+class PushKeys(BaseModel):
+    p256dh: str = Field(max_length=200)
+    auth: str = Field(max_length=100)
+
+
+class PushSubscriptionIn(BaseModel):
+    endpoint: str = Field(pattern=r"^https://", max_length=1000)
+    keys: PushKeys
+
+
+class PushEndpoint(BaseModel):
+    endpoint: str = Field(max_length=1000)
 
 
 def load_user(conn: sqlite3.Connection, user_id: str) -> dict[str, Any]:
@@ -505,6 +542,29 @@ def delete_alerts(user_id: str, body: AlertIds, conn: sqlite3.Connection = Depen
     clause, ids = _alert_scope(body)
     with conn:
         conn.execute(f"UPDATE alerts SET deleted = 1, read = 1 WHERE user_id = ?{clause}", (user_id, *ids))
+
+
+@app.get("/api/push/key")
+def push_key():
+    if config.PUSH_INTERVAL_MIN <= 0:
+        raise HTTPException(404, "휴대폰 알림을 쓰지 않는 서버입니다")
+    return {"key": push.public_key()}
+
+
+@users.put("/push", status_code=204)
+def push_subscribe(
+    user_id: str, body: PushSubscriptionIn, conn: sqlite3.Connection = Depends(get_conn), now: date = Depends(today)
+):
+    # 지금 피드에 있는 공지는 알림함에 먼저 넣어서, 켜자마자 지난 알림이 한꺼번에 오지 않게 한다.
+    schedule.generate_deadline_alerts(conn, user_id, now)
+    schedule.generate_notice_alerts(conn, user_id, build_feed(conn, load_user(conn, user_id), now))
+    push.subscribe(conn, user_id, body.endpoint, body.keys.p256dh, body.keys.auth)
+
+
+@users.post("/push/delete", status_code=204)
+def push_unsubscribe(user_id: str, body: PushEndpoint, conn: sqlite3.Connection = Depends(get_conn)):
+    with conn:
+        conn.execute("DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?", (user_id, body.endpoint))
 
 
 def preview_kind(ext: str) -> str:
