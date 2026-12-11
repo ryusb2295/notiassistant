@@ -14,6 +14,21 @@ const error = ref('')
 const busy = ref(false)
 const reporting = ref(false)
 const reported = ref('')
+const shared = ref('')
+
+// 친구는 공지비서 계정이 없을 수 있어서 학교 원문 주소를 보낸다. 행정실 직접 게시는 원문이 없어 앱 주소를 보낸다.
+async function share() {
+  const data = { title: notice.value.title, url: notice.value.url || window.location.href }
+  try {
+    if (navigator.share) await navigator.share(data)
+    else {
+      await navigator.clipboard.writeText(`${data.title}\n${data.url}`)
+      shared.value = '링크를 복사했어요'
+    }
+  } catch (failure) {
+    if (failure.name !== 'AbortError') shared.value = '공유하지 못했어요. 원문 보기에서 주소를 복사해 주세요'
+  }
+}
 
 const REPORTS = [
   ['wrong_match', '해당 안 되는데 떴어요'],
@@ -61,7 +76,10 @@ async function toggleSchedule() {
 
 <template>
   <header class="head back-head">
-    <button class="icon-btn" aria-label="뒤로" @click="router.back()"><Icon name="back" :size="22" /></button>
+    <div class="head-row">
+      <button class="icon-btn" aria-label="뒤로" @click="router.back()"><Icon name="back" :size="22" /></button>
+      <button v-if="notice" class="icon-btn" aria-label="공유" @click="share"><Icon name="share" :size="20" /></button>
+    </div>
     <div v-if="notice" class="inner">
       <span class="small">{{ notice.source }} · {{ notice.posted_at.replaceAll('-', '.') }}</span>
       <h1 class="title-md">{{ notice.title }}</h1>
@@ -69,6 +87,7 @@ async function toggleSchedule() {
   </header>
   <main class="main">
     <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <p v-if="shared" class="muted" role="status">{{ shared }}</p>
     <SkeletonCards v-if="!notice && !error" :count="3" />
     <template v-if="notice">
       <CardNews v-if="isOffice" :title="notice.title" :deadline="notice.deadline" :audience="notice.audience"

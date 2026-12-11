@@ -114,6 +114,7 @@ h1, h2, p { margin: 0; }
 .tag-due { background: var(--due-soft); color: var(--due); }
 .tag-info { background: var(--accent-soft); color: var(--accent-ink); }
 .tag-event { background: var(--accent-soft); color: var(--accent-ink); }
+.new-mark { margin-right: 6px; padding: 1px 5px; border-radius: 4px; background: var(--due); color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .02em; vertical-align: 1px; }
 
 .reason { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ok); }
 .more { font-size: 13px; font-weight: 600; color: var(--accent); flex: none; }
@@ -329,6 +330,7 @@ dl { margin: 0; }
 .report-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 .tag-closed { background: #f0f1f4; color: var(--ink-3); }
+.card-missed { opacity: .6; }
 
 .rail-wrap { position: relative; margin: 0 -20px; }
 .rail-wrap::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; width: 28px; background: linear-gradient(90deg, rgba(255, 255, 255, 0), var(--surface)); pointer-events: none; }

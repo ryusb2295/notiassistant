@@ -6,6 +6,7 @@ import Icon from '../components/Icon.vue'
 import PagedList from '../components/PagedList.vue'
 import SkeletonCards from '../components/SkeletonCards.vue'
 import { ago } from '../format'
+import { markNew } from '../seen'
 
 const PULL_LIMIT = 70
 
@@ -31,7 +32,9 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    feed.value = await api.feed(filter.value, query.value.trim())
+    const data = await api.feed(filter.value, query.value.trim())
+    if (!searching.value && user.value) markNew(user.value.id, [...data.urgent, ...data.mine, ...data.others])
+    feed.value = data
   } catch (failure) {
     error.value = failure.message
   } finally {

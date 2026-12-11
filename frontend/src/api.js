@@ -2,6 +2,14 @@ let userId = null
 let sessionChecked = false
 // 서버 없이 보는 목업 빌드. 데이터는 backend/scripts/export_mock.py 로 뽑은 public/mock JSON.
 export const MOCK = import.meta.env.VITE_MOCK === '1'
+// 목업 데이터를 뽑은 날. 목업에서는 오늘 대신 이 날짜로 마감을 따진다.
+const MOCK_TODAY = '2026-11-12'
+
+export function todayIso() {
+  if (MOCK) return MOCK_TODAY
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+}
 
 export function isLoggedIn() {
   return userId !== null

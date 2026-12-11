@@ -18,6 +18,7 @@ defineProps({
     <template v-else-if="name === 'next'"><path d="m9 18 6-6-6-6" /></template>
     <template v-else-if="name === 'check'"><path d="M20 6 9 17l-5-5" /></template>
     <template v-else-if="name === 'spark'"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" /></template>
+    <template v-else-if="name === 'share'"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></template>
     <template v-else-if="name === 'send'"><path d="M4 12 20 4l-6 16-3-7z" /><path d="m11 13 9-9" /></template>
     <template v-else-if="name === 'search'"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.500-3.500" /></template>
     <template v-else-if="name === 'flag'"><path d="M5 21V4h11l-1.500 4L16 12H5" /></template>
